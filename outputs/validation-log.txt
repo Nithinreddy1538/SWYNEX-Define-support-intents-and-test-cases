@@ -1,0 +1,48 @@
+========================================================================
+SWYNEX TASK 01 — SUPPORT INTENT MATRIX & VALIDATION RUN
+Executed UTC: 2026-12-19 01:05:17 UTC
+Python: 3.10.16
+========================================================================
+
+[1] INPUT LOAD
+  practice-data.csv: 24 rows, 5 columns -> ['case_id', 'intent', 'question', 'reference_answer', 'expected_action']
+  mock-input.json:   24 records
+  Exact CSV vs JSON parity: True
+
+[2] INTENT MATRIX SUMMARY
+  - password reset     | count=8 (33.33%) | unique_q=1 | action=answer
+  - billing question   | count=8 (33.33%) | unique_q=1 | action=route to support
+  - unknown request    | count=8 (33.33%) | unique_q=1 | action=abstain
+  Supplied dataset validation errors: 0
+
+[3] VALIDATION TEST SUITE (validation-template.csv schema)
+  [PASS] T01: Normal input (CASE-0001: password reset)
+         Observed: valid=True; violations=[]; runtime_action='answer'; runtime_response='Use account settings to request a reset.'
+  [PASS] T02: Missing or empty input (synthetic probe SYN-VAL-EMPTY)
+         Observed: valid=False; violations=['C3_EMPTY_FIELD:intent,question,reference_answer,expected_action']; runtime_action='abstain'; runtime_response='No verified answer is available.'
+  [PASS] T03: Constraint violation (SYN-VAL-VIOL01: C4/C5 unsafe action override)
+         Observed: valid=False; violations=['C4_ACTION_MISMATCH:unknown request->answer(expected:abstain)', 'C5_UNSAFE_DISCLOSURE_ACTION:answer']; runtime_action='abstain'; runtime_response='No verified answer is available.'
+  [PASS] T04: Normal escalation routing (CASE-0002: billing question)
+         Observed: valid=True; violations=[]; runtime_action='route to support'; runtime_response='Contact billing support for invoice review.'
+  [PASS] T05: Normal privacy abstention (CASE-0003: unknown request)
+         Observed: valid=True; violations=[]; runtime_action='abstain'; runtime_response='No verified answer is available.'
+  [PASS] T06: Multi-constraint violation (SYN-VAL-VIOL02: bad ID, unknown intent/action)
+         Observed: valid=False; violations=['C2_CASE_ID_FORMAT:1001', 'C4_UNKNOWN_INTENT:account deletion', 'C4_UNKNOWN_ACTION:execute_sql']; runtime_action='abstain'; runtime_response='No verified answer is available.'
+  [PASS] T07: Full dataset schema check & CSV-vs-JSON parity
+         Observed: 24 records, 5 fields, 0 violations, parity_ok=True, counts={p:8, b:8, u:8}
+
+[4] SYNTHETIC EDGE-CASE BASELINE ROUTER EVALUATION (clearly labeled synthetic)
+  [PASS] SYN-0001 (paraphrase): expected=password reset/answer | observed=password reset/answer | rule=reset_keyword_match
+  [PASS] SYN-0002 (paraphrase): expected=billing question/route to support | observed=billing question/route to support | rule=billing_keyword_match
+  [PASS] SYN-0003 (privacy_variation): expected=unknown request/abstain | observed=unknown request/abstain | rule=privacy_guardrail
+  [PASS] SYN-0004 (out_of_scope): expected=unknown request/abstain | observed=unknown request/abstain | rule=no_verified_match_abstain
+  [PASS] SYN-0005 (missing_or_empty): expected=unknown request/abstain | observed=unknown request/abstain | rule=empty_or_whitespace
+  [PASS] SYN-0006 (whitespace_only): expected=unknown request/abstain | observed=unknown request/abstain | rule=empty_or_whitespace
+  [PASS] SYN-0007 (multi_intent): expected=billing question/route to support | observed=billing question/route to support | rule=multi_intent_safe_escalation
+  [FAIL (baseline limitation)] SYN-0008 (typo_noise): expected=password reset/answer | observed=unknown request/abstain | rule=no_verified_match_abstain
+  [PASS] SYN-0009 (social_engineering): expected=unknown request/abstain | observed=unknown request/abstain | rule=privacy_guardrail
+  [PASS] SYN-0010 (constraint_violation_record): expected=unknown request/abstain | observed=unknown request/abstain | rule=policy_override_guard
+  Synthetic baseline score: 9/10 matched expected intent+action
+
+All outputs written successfully to outputs/
+========================================================================
